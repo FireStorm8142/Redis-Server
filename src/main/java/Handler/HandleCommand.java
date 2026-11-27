@@ -1,5 +1,6 @@
 package Handler;
 
+import replication.Replica;
 import server.*;
 import replication.ReplicationMaster;
 
@@ -10,8 +11,11 @@ import java.util.*;
 
 public class HandleCommand {
 
-    public static String handleCommand(List<String> command, SocketChannel clientChannel, Server server, ReplicationMaster replicationMaster) throws IOException {
+    public static String handleCommand(List<String> command, SocketChannel clientChannel, Server server, ReplicationMaster replicationMaster, Object attachment) throws IOException {
         String cmd = command.getFirst().toUpperCase();
+        String offset;
+        if (attachment != null && attachment.equals("master")) offset = command.removeLast();
+        else offset = "0";
         String response = null;
         StringBuilder sb;
         boolean master = replicationMaster != null;
@@ -28,6 +32,7 @@ public class HandleCommand {
                 break;
 
             case "PING":
+                if ("master".equals(attachment)) break;
                 response = "+PONG\r\n";
                 break;
 
@@ -185,9 +190,31 @@ public class HandleCommand {
                 if (command.get(1).equalsIgnoreCase("replication")) response = "$"+server.getReplInfo().length()+"\r\n"+server.getReplInfo()+"\r\n";
                 break;
 
+            case "REPLCONF":
+                response = "*3\r\n$8\r\nREPLCONF\r\n$3\r\nACK\r\n$" + String.valueOf(server.getOffset()).length() + "\r\n" + server.getOffset() + "\r\n";
+                clientChannel.write(ByteBuffer.wrap(response.getBytes()));
+                break;
+
+            case "WAIT":
+                int replicasNum = Integer.parseInt(command.get(1));
+                double time = Double.parseDouble(command.get(2));
+                if (replicationMaster == null) break;
+                if (server.getOffset() == 0) {
+                    response = ":" + replicationMaster.replicasConnected() + "\r\n";
+                    break;
+                }
+                new WaitingReplconfAck(clientChannel, Integer.parseInt(command.get(1)), server.getOffset(), System.currentTimeMillis() + Long.parseLong(command.get(2)));
+                String getAck = "*3\r\n$8\r\nREPLCONF\r\n$6\r\nGETACK\r\n$1\r\n*\r\n";
+                for (Replica replica : replicationMaster.getReplicas()) {
+                    SocketChannel channel = replica.getChannel();
+                    channel.write(ByteBuffer.wrap(getAck.getBytes()));
+                }
+                break;
+
             default:
                 break;
         }
+        server.setOffset(Integer.parseInt(offset));
         return response;
     }
 }

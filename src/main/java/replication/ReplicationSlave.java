@@ -86,14 +86,13 @@ public class ReplicationSlave {
                 rdbBytesLeft -= bytes;
                 if (rdbBytesLeft == 0) {
                     state = stateSlave.REPLICATING;
-                    buffer.position(buffer.limit());
                     System.out.println("Connected to Master");
                 }
                 break;
 
             case REPLICATING:
-                command = RespParser.parse(buffer);
-                HandleCommand.handleCommand(command, masterChannel, server, null);
+                command = RespParser.parse(buffer, true);
+                HandleCommand.handleCommand(command, masterChannel, server, null, key.attachment());
                 break;
 
             default: break;

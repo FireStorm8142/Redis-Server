@@ -44,7 +44,7 @@ public class Main {
 		byte[] bytes = new byte[20];
 		random.nextBytes(bytes);
 		String uuid = HexFormat.of().formatHex(bytes);
-		Server server = new Server(role, port, uuid, "0", masterHost, masterPort);
+		Server server = new Server(role, port, uuid, 0, masterHost, masterPort);
 		System.out.println("Server running on port : " + port);
 
 		try {
@@ -62,6 +62,7 @@ public class Main {
 
 				//checks for expired clients every cycle and removes them
 				long now = System.currentTimeMillis();
+				WaitingReplconfAck.check();
 				for (Queue<WaitingClients> queue : server.getWaitingClients().values()) {
 					while (queue != null && !queue.isEmpty()) {
 						WaitingClients wc = queue.peek();
@@ -126,7 +127,7 @@ public class Main {
 				return;
 			}
 
-			String response = HandleCommand.handleCommand(command, clientChannel, server, replicationMaster);
+			String response = HandleCommand.handleCommand(command, clientChannel, server, replicationMaster, key.attachment());
 			if (response != null) {
 				clientChannel.write(ByteBuffer.wrap(response.getBytes()));
 			}

@@ -3,6 +3,7 @@ package replication;
 import RESP.RespEncoder;
 import RESP.RespParser;
 import server.Server;
+import server.WaitingReplconfAck;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -14,7 +15,7 @@ import java.util.List;
 public class ReplicationMaster {
 
     private final Server server;
-    List<Replica> replicas = new ArrayList<>();
+    private List<Replica> replicas = new ArrayList<>();
 
     public ReplicationMaster(Server server) {
         this.server = server;
@@ -59,15 +60,30 @@ public class ReplicationMaster {
                 }
                 break;
 
+            case CONNECTED:
+                command = RespParser.parse(buffer);
+                if ("replconf".equalsIgnoreCase(command.getFirst()) && "ack".equalsIgnoreCase(command.get(1))) waitResponse(command);
+                break;
+
             default: break;
         }
     }
 
     public void propagateCommand(List<String> command) throws IOException{
         String response = RespEncoder.encode(command);
+        server.setOffset(response.length());
         for (Replica replica : replicas) {
             SocketChannel slave = replica.getChannel();
             slave.write(ByteBuffer.wrap(response.getBytes()));
         }
     }
+
+    private void waitResponse(List<String> command) throws IOException{
+        WaitingReplconfAck.add(command.get(2));
+        WaitingReplconfAck.check();
+    }
+
+    public List<Replica> getReplicas() { return replicas; }
+
+    public int replicasConnected() { return replicas.size(); }
 }
