@@ -1,8 +1,8 @@
 package Handler;
 
-import replication.Replica;
+import Replication.Replica;
+import Replication.ReplicationMaster;
 import server.*;
-import replication.ReplicationMaster;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -11,7 +11,7 @@ import java.util.*;
 
 public class HandleCommand {
 
-    public static String handleCommand(List<String> command, SocketChannel clientChannel, Server server, ReplicationMaster replicationMaster, Object attachment) throws IOException {
+    public static String handleCommand(List<String> command, SocketChannel clientChannel, ReplicationMaster replicationMaster, Object attachment) throws IOException {
         String cmd = command.getFirst().toUpperCase();
         String offset;
         if (attachment != null && attachment.equals("master")) offset = command.removeLast();
@@ -20,7 +20,7 @@ public class HandleCommand {
         StringBuilder sb;
         boolean master = replicationMaster != null;
         switch(cmd) {
-            //temporary handler for redis-cli, it expects the server send a bulk string,
+            //This case is a temporary handler for redis-cli, it expects the server send a bulk string,
             //else the cli sits in a loop doing nothing.
             case "COMMAND":
                 response = "*0\r\n";
@@ -38,11 +38,11 @@ public class HandleCommand {
 
             case "GET":
                 long now = System.currentTimeMillis();
-                if (server.getExpiry().getOrDefault(command.get(1), Long.MAX_VALUE) < now) {
-                    server.getExpiry().remove(command.get(1));
-                    server.getStorage().remove(command.get(1));
+                if (Server.getInstance().getExpiry().getOrDefault(command.get(1), Long.MAX_VALUE) < now) {
+                    Server.getInstance().getExpiry().remove(command.get(1));
+                    Server.getInstance().getStorage().remove(command.get(1));
                 }
-                String value = server.getStorage().getOrDefault(command.get(1), null);
+                String value = Server.getInstance().getStorage().getOrDefault(command.get(1), null);
                 if (value != null) {
                     response = "$"+value.length()+"\r\n"+value+"\r\n";
                 } else {
@@ -53,20 +53,20 @@ public class HandleCommand {
             case "SET":
                 if (command.size() > 3) {
                     if (command.get(3).equalsIgnoreCase("PX")) {
-                        server.getExpiry().put(command.get(1), System.currentTimeMillis() + Long.parseLong(command.get(4)));
+                        Server.getInstance().getExpiry().put(command.get(1), System.currentTimeMillis() + Long.parseLong(command.get(4)));
                     } else {
-                        server.getExpiry().put(command.get(1), System.currentTimeMillis() + Long.parseLong(command.get(4)) * 1000);
+                        Server.getInstance().getExpiry().put(command.get(1), System.currentTimeMillis() + Long.parseLong(command.get(4)) * 1000);
                     }
                 }
-                server.getStorage().put(command.get(1), command.get(2));
+                Server.getInstance().getStorage().put(command.get(1), command.get(2));
                 response = "+OK\r\n";
                 if (master) replicationMaster.propagateCommand(command);
                 break;
 
             case "RPUSH":
                 boolean served = false;
-                List<String> list = server.getListStorage().getOrDefault(command.get(1), null);
-                Queue<WaitingClients> queue = server.getWaitingClients().getOrDefault(command.get(1), null);
+                List<String> list = Server.getInstance().getListStorage().getOrDefault(command.get(1), null);
+                Queue<WaitingClients> queue = Server.getInstance().getWaitingClients().getOrDefault(command.get(1), null);
                 while (queue != null && !queue.isEmpty()) {
                     WaitingClients wc = queue.poll();
                     if (wc.expiry > System.currentTimeMillis()) {
@@ -78,7 +78,7 @@ public class HandleCommand {
                         for (int i = 3; i < command.size(); i++) {
                             list.add(command.get(i));
                         }
-                        server.getListStorage().put(command.get(1), list);
+                        Server.getInstance().getListStorage().put(command.get(1), list);
                         int size = list.size() + 1;
                         response = ":"+size+"\r\n";
                         served = true;
@@ -90,7 +90,7 @@ public class HandleCommand {
                     for (int i = 2; i < command.size(); i++) {
                         list.add(command.get(i));
                     }
-                    server.getListStorage().put(command.get(1), list);
+                    Server.getInstance().getListStorage().put(command.get(1), list);
 
                     int size = list.size();
                     response = ":" + size + "\r\n";
@@ -98,7 +98,7 @@ public class HandleCommand {
                 break;
 
             case "LRANGE":
-                List<String> array = server.getListStorage().getOrDefault(command.get(1), null);
+                List<String> array = Server.getInstance().getListStorage().getOrDefault(command.get(1), null);
                 if (array == null) response = "*0\r\n";
                 else {
                     int start=Integer.parseInt(command.get(2));
@@ -118,24 +118,25 @@ public class HandleCommand {
                     response=sb.toString();
                 }
                 break;
+
             case "LPUSH":
-                List<String> list2 = server.getListStorage().getOrDefault(command.get(1), null);
+                List<String> list2 = Server.getInstance().getListStorage().getOrDefault(command.get(1), null);
                 if (list2 == null) list2 = new ArrayList<>();
                 for (int i = 2; i<command.size(); i++){
                     list2.addFirst(command.get(i));
                 }
-                server.getListStorage().put(command.get(1), list2);
+                Server.getInstance().getListStorage().put(command.get(1), list2);
                 response = ":"+list2.size()+"\r\n";
                 break;
 
             case "LLEN":
-                List<String> list3 = server.getListStorage().getOrDefault(command.get(1), null);
+                List<String> list3 = Server.getInstance().getListStorage().getOrDefault(command.get(1), null);
                 if (list3 == null) response = ":0\r\n";
                 else response = ":"+list3.size()+"\r\n";
                 break;
 
             case "LPOP":
-                List<String> list4  = server.getListStorage().getOrDefault(command.get(1), null);
+                List<String> list4  = Server.getInstance().getListStorage().getOrDefault(command.get(1), null);
                 if (list4 == null) response = "$-1\r\n";
                 else{
                     if (command.size() > 2){
@@ -167,13 +168,13 @@ public class HandleCommand {
                 break;
 
             case "BLPOP":
-                List<String> list5 = server.getListStorage().getOrDefault(command.get(1), null);
+                List<String> list5 = Server.getInstance().getListStorage().getOrDefault(command.get(1), null);
 
                 if (list5 == null || list5.isEmpty()) {
-                    Queue<WaitingClients> queue1 = server.getWaitingClients().get(command.get(1));
+                    Queue<WaitingClients> queue1 = Server.getInstance().getWaitingClients().get(command.get(1));
                     if (queue1 == null) {
                         queue1 = new ArrayDeque<>();
-                        server.getWaitingClients().put(command.get(1), queue1);
+                        Server.getInstance().getWaitingClients().put(command.get(1), queue1);
                     }
                     double timeout = Double.parseDouble(command.get(2));
                     queue1.add(new WaitingClients(clientChannel, timeout));
@@ -181,29 +182,48 @@ public class HandleCommand {
                 else{
                     String element = list5.removeFirst();
                     int size1 = element.length();
-                    response = "*2\r\n"+"$"+command.get(1).length()+"\r\n"+command.get(1)+"\r\n"+"$"+size1+"\r\n"+element+"\r\n";
+                    response = "*2\r\n"+"$" + command.get(1).length() + "\r\n" + command.get(1) + "\r\n"+"$" + size1 + "\r\n" + element + "\r\n";
                     break;
                 }
                 break;
 
             case "INFO":
-                if (command.get(1).equalsIgnoreCase("replication")) response = "$"+server.getReplInfo().length()+"\r\n"+server.getReplInfo()+"\r\n";
+                if (command.get(1).equalsIgnoreCase("Replication")) response = "$" + Server.getInstance().getReplInfo().length() + "\r\n" + Server.getInstance().getReplInfo() + "\r\n";
                 break;
 
+            case "CONFIG":
+                if (command.get(2).equalsIgnoreCase("dir")) response = "*2\r\n$3\r\ndir\r\n$" + Server.getInstance().dir.length() + "\r\n" + Server.getInstance().dir + "\r\n";
+                else if (command.get(2).equalsIgnoreCase("dbfilename")) response = "*2\r\n$10\r\ndbfilename\r\n$" + Server.getInstance().dbfilename.length() + "\r\n" + Server.getInstance().dbfilename + "\r\n";
+                break;
+
+            case "KEYS":
+                sb = new StringBuilder();
+                if ("*".equals(command.get(1))) {
+                    Set<String> keys = Server.getInstance().getStorage().keySet();
+                    sb.append("*").append(keys.size()).append("\r\n");
+                    for (String key : keys) {
+                        sb.append("$").append(key.length()).append("\r\n").append(key).append("\r\n");
+                    }
+                }
+                response = sb.toString();
+                break;
+
+//-----REPLICATION SECTION-----//
+
             case "REPLCONF":
-                response = "*3\r\n$8\r\nREPLCONF\r\n$3\r\nACK\r\n$" + String.valueOf(server.getOffset()).length() + "\r\n" + server.getOffset() + "\r\n";
+                response = "*3\r\n$8\r\nREPLCONF\r\n$3\r\nACK\r\n$" + String.valueOf(Server.getInstance().getOffset()).length() + "\r\n" + Server.getInstance().getOffset() + "\r\n";
                 clientChannel.write(ByteBuffer.wrap(response.getBytes()));
                 break;
 
             case "WAIT":
                 int replicasNum = Integer.parseInt(command.get(1));
-                double time = Double.parseDouble(command.get(2));
+                long timeout = System.currentTimeMillis() + Long.parseLong(command.get(2));
                 if (replicationMaster == null) break;
-                if (server.getOffset() == 0) {
+                if (Server.getInstance().getOffset() == 0) {
                     response = ":" + replicationMaster.replicasConnected() + "\r\n";
                     break;
                 }
-                new WaitingReplconfAck(clientChannel, Integer.parseInt(command.get(1)), server.getOffset(), System.currentTimeMillis() + Long.parseLong(command.get(2)));
+                new WaitingReplconfAck(clientChannel, replicasNum, Server.getInstance().getOffset(), timeout);
                 String getAck = "*3\r\n$8\r\nREPLCONF\r\n$6\r\nGETACK\r\n$1\r\n*\r\n";
                 for (Replica replica : replicationMaster.getReplicas()) {
                     SocketChannel channel = replica.getChannel();
@@ -214,7 +234,7 @@ public class HandleCommand {
             default:
                 break;
         }
-        server.setOffset(Integer.parseInt(offset));
+        Server.getInstance().setOffset(Integer.parseInt(offset));
         return response;
     }
 }

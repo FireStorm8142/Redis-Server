@@ -1,8 +1,9 @@
 import Handler.HandleCommand;
 import RESP.RespParser;
-import replication.Replica;
-import replication.ReplicationMaster;
-import replication.ReplicationSlave;
+import RDB.RDBParser;
+import Replication.Replica;
+import Replication.ReplicationMaster;
+import Replication.ReplicationSlave;
 import server.*;
 
 import java.io.IOException;
@@ -17,13 +18,15 @@ import java.util.*;
 
 public class Main {
 	private static String role = "master";
+	private static int port = 6379;
+	private static String dir;
+	private static String dbFileName;
 	private static String masterHost;
 	private static int masterPort;
 	private static ReplicationMaster replicationMaster;
 	private static ReplicationSlave replicationSlave;
 
 	public static void main(String[] args){
-		int port = 6379;
 		for (int i=0; i<args.length; i++) {
 			if (args[i].equals("--port")) {
 				if (i+1 < args.length) {
@@ -37,6 +40,8 @@ public class Main {
 				masterPort = Integer.parseInt(args[i+1].split(" ")[1]);
 				i++;
 			}
+			else if (args[i].equals("--dir")) dir = args[i+1];
+			else if (args[i].equals("--dbfilename")) dbFileName = args[i+1];
 		}
 
 		//Initialize server state
@@ -44,7 +49,8 @@ public class Main {
 		byte[] bytes = new byte[20];
 		random.nextBytes(bytes);
 		String uuid = HexFormat.of().formatHex(bytes);
-		Server server = new Server(role, port, uuid, 0, masterHost, masterPort);
+		Server server = new Server(role, port, dir, dbFileName, uuid, 0, masterHost, masterPort);
+		if (dir != null && dbFileName != null) new RDBParser(dir, dbFileName);
 		System.out.println("Server running on port : " + port);
 
 		try {
@@ -127,7 +133,7 @@ public class Main {
 				return;
 			}
 
-			String response = HandleCommand.handleCommand(command, clientChannel, server, replicationMaster, key.attachment());
+			String response = HandleCommand.handleCommand(command, clientChannel, replicationMaster, key.attachment());
 			if (response != null) {
 				clientChannel.write(ByteBuffer.wrap(response.getBytes()));
 			}

@@ -1,4 +1,4 @@
-package replication;
+package Replication;
 
 import RESP.RespEncoder;
 import RESP.RespParser;

@@ -1,4 +1,4 @@
-package replication;
+package Replication;
 
 import RESP.RespParser;
 import server.Server;
@@ -92,7 +92,7 @@ public class ReplicationSlave {
 
             case REPLICATING:
                 command = RespParser.parse(buffer, true);
-                HandleCommand.handleCommand(command, masterChannel, server, null, key.attachment());
+                HandleCommand.handleCommand(command, masterChannel, null, key.attachment());
                 break;
 
             default: break;

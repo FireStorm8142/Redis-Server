@@ -15,7 +15,6 @@ public class WaitingReplconfAck {
         WaitingReplconfAck.client = client;
         WaitingReplconfAck.requiredReplicas = requiredReplicas;
         WaitingReplconfAck.targetOffset = targetOffset;
-        WaitingReplconfAck.responded = responded;
         WaitingReplconfAck.timeout = timeout;
     }
 

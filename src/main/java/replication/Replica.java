@@ -1,11 +1,10 @@
-package replication;
+package Replication;
 
 import java.nio.channels.SocketChannel;
 
 public class Replica {
 
     private final SocketChannel channel;
-    private int acknowledgedOffset;
     private stateMaster state;
 
     public Replica(SocketChannel channel) {
@@ -21,8 +20,6 @@ public class Replica {
     }
 
     public SocketChannel getChannel() { return channel; }
-
-    public int getAcknowledgedOffset() { return acknowledgedOffset; }
 
     stateMaster getState() { return state; }
 
