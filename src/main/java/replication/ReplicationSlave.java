@@ -92,7 +92,7 @@ public class ReplicationSlave {
 
             case REPLICATING:
                 command = RespParser.parse(buffer, true);
-                HandleCommand.handleCommand(command, masterChannel, null, key.attachment());
+                HandleCommand.handleCommand(command, key, masterChannel, null);
                 break;
 
             default: break;

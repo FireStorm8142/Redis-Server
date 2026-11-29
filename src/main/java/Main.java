@@ -1,9 +1,8 @@
 import Handler.HandleCommand;
+import Handler.HandleSubscribed;
 import RESP.RespParser;
 import RDB.RDBParser;
-import Replication.Replica;
-import Replication.ReplicationMaster;
-import Replication.ReplicationSlave;
+import Replication.*;
 import server.*;
 
 import java.io.IOException;
@@ -133,7 +132,9 @@ public class Main {
 				return;
 			}
 
-			String response = HandleCommand.handleCommand(command, clientChannel, replicationMaster, key.attachment());
+			String response;
+			if ("subscribed".equals(key.attachment())) response = HandleSubscribed.handlePubSub(command, key, clientChannel);
+			else response = HandleCommand.handleCommand(command, key, clientChannel, replicationMaster);
 			if (response != null) {
 				clientChannel.write(ByteBuffer.wrap(response.getBytes()));
 			}

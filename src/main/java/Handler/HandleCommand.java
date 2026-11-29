@@ -6,15 +6,16 @@ import server.*;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
 import java.util.*;
 
 public class HandleCommand {
 
-    public static String handleCommand(List<String> command, SocketChannel clientChannel, ReplicationMaster replicationMaster, Object attachment) throws IOException {
+    public static String handleCommand(List<String> command, SelectionKey key, SocketChannel clientChannel, ReplicationMaster replicationMaster) throws IOException {
         String cmd = command.getFirst().toUpperCase();
         String offset;
-        if (attachment != null && attachment.equals("master")) offset = command.removeLast();
+        if (key.attachment() != null && key.attachment().equals("master")) offset = command.removeLast();
         else offset = "0";
         String response = null;
         StringBuilder sb;
@@ -32,7 +33,7 @@ public class HandleCommand {
                 break;
 
             case "PING":
-                if ("master".equals(attachment)) break;
+                if ("master".equals(key.attachment())) break;
                 response = "+PONG\r\n";
                 break;
 
@@ -70,9 +71,9 @@ public class HandleCommand {
                 while (queue != null && !queue.isEmpty()) {
                     WaitingClients wc = queue.poll();
                     if (wc.expiry > System.currentTimeMillis()) {
-                        String key = command.get(1);
+                        String key1 = command.get(1);
                         String value1 = command.get(2);
-                        response = "*2\r\n"+"$"+key.length()+"\r\n"+key+"\r\n"+"$"+value1.length()+"\r\n"+value1+"\r\n";
+                        response = "*2\r\n"+"$"+key1.length()+"\r\n"+key1+"\r\n"+"$"+value1.length()+"\r\n"+value1+"\r\n";
                         wc.client.write(ByteBuffer.wrap(response.getBytes()));
                         if (list == null) list = new ArrayList<>();
                         for (int i = 3; i < command.size(); i++) {
@@ -201,22 +202,29 @@ public class HandleCommand {
                 if ("*".equals(command.get(1))) {
                     Set<String> keys = Server.getInstance().getStorage().keySet();
                     sb.append("*").append(keys.size()).append("\r\n");
-                    for (String key : keys) {
-                        sb.append("$").append(key.length()).append("\r\n").append(key).append("\r\n");
+                    for (String key1 : keys) {
+                        sb.append("$").append(key1.length()).append("\r\n").append(key1).append("\r\n");
                     }
                 }
                 response = sb.toString();
                 break;
+
+//---------------PUB/SUB SECTION---------------//
 
             case "SUBSCRIBE":
                 Set<SocketChannel> subscribers = Server.getInstance().getSubscribers().computeIfAbsent(command.get(1), _ -> new HashSet<>());
                 subscribers.add(clientChannel);
                 Set<String> subscriptions = Server.getInstance().getSubscriptions().computeIfAbsent(clientChannel, _ -> new HashSet<>());
                 subscriptions.add(command.get(1));
+                key.attach("subscribed");
                 response = "*3\r\n$9\r\nsubscribe\r\n$" + command.get(1).length() + "\r\n" + command.get(1) + "\r\n:" + subscriptions.size() + "\r\n";
                 break;
 
-//-----REPLICATION SECTION-----//
+            case "PUBLISH":
+                response = HandleSubscribed.handlePubSub(command, key, clientChannel);
+                break;
+
+//---------------REPLICATION SECTION---------------//
 
             case "REPLCONF":
                 response = "*3\r\n$8\r\nREPLCONF\r\n$3\r\nACK\r\n$" + String.valueOf(Server.getInstance().getOffset()).length() + "\r\n" + Server.getInstance().getOffset() + "\r\n";
