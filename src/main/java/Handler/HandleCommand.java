@@ -208,6 +208,14 @@ public class HandleCommand {
                 response = sb.toString();
                 break;
 
+            case "SUBSCRIBE":
+                Set<SocketChannel> subscribers = Server.getInstance().getSubscribers().computeIfAbsent(command.get(1), _ -> new HashSet<>());
+                subscribers.add(clientChannel);
+                Set<String> subscriptions = Server.getInstance().getSubscriptions().computeIfAbsent(clientChannel, _ -> new HashSet<>());
+                subscriptions.add(command.get(1));
+                response = "*3\r\n$9\r\nsubscribe\r\n$" + command.get(1).length() + "\r\n" + command.get(1) + "\r\n:" + subscriptions.size() + "\r\n";
+                break;
+
 //-----REPLICATION SECTION-----//
 
             case "REPLCONF":

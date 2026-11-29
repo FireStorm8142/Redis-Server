@@ -1,8 +1,10 @@
 package server;
 
+import java.nio.channels.SocketChannel;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Queue;
+import java.util.Set;
 
 public class Server {
     private static Server server;
@@ -18,6 +20,8 @@ public class Server {
     public HashMap<String, Long> expiry;
     public HashMap<String, List<String>> listStorage;
     public HashMap<String, Queue<WaitingClients>> waitingClients;
+    public HashMap<String, Set<SocketChannel>> subscribers;
+    public HashMap<SocketChannel, Set<String>> subscriptions;
 
 
     public Server(String role, int port, String dir, String dbfilename, String master_replid, int master_repl_offset, String master_host, int master_port){
@@ -33,6 +37,8 @@ public class Server {
         this.expiry = new HashMap<>();
         this.listStorage = new HashMap<>();
         this.waitingClients = new HashMap<>();
+        this.subscribers = new HashMap<>();
+        this.subscriptions = new HashMap<>();
         server = this;
     }
 
@@ -53,6 +59,10 @@ public class Server {
     public HashMap<String, List<String>> getListStorage() { return listStorage; }
 
     public HashMap<String, Queue<WaitingClients>> getWaitingClients() { return waitingClients; }
+
+    public HashMap<String, Set<SocketChannel>> getSubscribers() { return subscribers; }
+
+    public HashMap<SocketChannel, Set<String>> getSubscriptions() { return subscriptions; }
 
     public int getOffset() { return master_repl_offset; }
 
